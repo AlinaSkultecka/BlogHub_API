@@ -1,5 +1,7 @@
 ﻿using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
+using BlogHub_API.Infrastructure.Exceptions;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace BlogHub_API.Data.Repositories;
@@ -35,7 +37,25 @@ public class UserRepo : IUserRepo
     public async Task AddUserAsync(User user)
     {
         await _context.Users.AddAsync(user);
-        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is SqlException sqlException
+                  && sqlException.Number == 2601
+                  && sqlException.Message.Contains(
+                      "IX_Users_UserName",
+                      StringComparison.Ordinal))
+        {
+            // Remove the failed entity from change tracking.
+            _context.Entry(user).State = EntityState.Detached;
+
+            // Convert the database error into an application exception.
+            throw new ConflictException(
+                "Username already exists.");
+        }
     }
 
     public async Task UpdateUserAsync(User userUpdated)

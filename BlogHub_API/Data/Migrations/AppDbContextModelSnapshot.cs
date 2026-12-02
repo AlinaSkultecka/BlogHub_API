@@ -176,6 +176,9 @@ namespace Lab2_WebAPI_v4.Migrations
 
                     b.HasKey("UserID");
 
+                    b.HasIndex("UserName")
+                        .IsUnique();
+
                     b.ToTable("Users");
                 });
 

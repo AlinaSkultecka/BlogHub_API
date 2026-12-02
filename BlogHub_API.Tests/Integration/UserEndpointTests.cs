@@ -25,6 +25,50 @@ public class UserEndpointTests
     }
 
     [Fact]
+    public async Task Register_DuplicateUsername_Returns409()
+    {
+        // Arrange
+        var dto = new CreateUserDto
+        {
+            UserName = "TestUser",
+            Email = "another@example.com",
+            Password = "AnotherPassword123"
+        };
+
+        // Act
+        var response = await _client.PostAsJsonAsync(
+            "/api/User", dto);
+
+        // Assert
+        Assert.Equal(
+            HttpStatusCode.Conflict,
+            response.StatusCode);
+
+        Assert.Equal(
+            "application/problem+json",
+            response.Content.Headers.ContentType?.MediaType);
+
+        var body = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(
+            409,
+            body.GetProperty("status").GetInt32());
+
+        Assert.Equal(
+            "Conflict",
+            body.GetProperty("title").GetString());
+
+        Assert.Equal(
+            "Username already exists.",
+            body.GetProperty("detail").GetString());
+
+        Assert.False(
+            string.IsNullOrWhiteSpace(
+                body.GetProperty("traceId").GetString()));
+    }
+
+    [Fact]
     public async Task Login_ValidCredentials_Returns200AndToken()
     {
         // Arrange

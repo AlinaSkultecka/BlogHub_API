@@ -2,6 +2,7 @@
 using BlogHub_API.Data.DTOs.User;
 using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
+using BlogHub_API.Infrastructure.Exceptions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -40,6 +41,16 @@ public class UserService : IUserService
 
     public async Task AddAsync(CreateUserDto dto)
     {
+        // Prevent registration with an existing username.
+        var existingUser = await _repo.GetByUserNameAsync(
+            dto.UserName);
+
+        if (existingUser != null)
+        {
+            throw new ConflictException(
+                "Username already exists.");
+        }
+
         var user = new User
         {
             UserName = dto.UserName,

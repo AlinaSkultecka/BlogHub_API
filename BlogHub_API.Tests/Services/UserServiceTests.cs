@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using System.IdentityModel.Tokens.Jwt;
 using Moq;
 using Xunit;
+using BlogHub_API.Infrastructure.Exceptions;
 
 namespace BlogHub_API.Tests.Services;
 
@@ -99,6 +100,42 @@ public class UserServiceTests
                     u.UserName == "TestUser" &&
                     u.Email == "test@example.com")),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task AddAsync_DuplicateUsername_ThrowsConflictException()
+    {
+        // Arrange
+        var existingUser = CreateTestUser();
+
+        var dto = new CreateUserDto
+        {
+            UserName = "TestUser",
+            Email = "another@example.com",
+            Password = "AnotherPassword123"
+        };
+
+        _repoMock
+            .Setup(repo => repo.GetByUserNameAsync(dto.UserName))
+            .ReturnsAsync(existingUser);
+
+        // Act
+        var exception = await Assert.ThrowsAsync<ConflictException>(
+            () => _service.AddAsync(dto));
+
+        // Assert
+        Assert.Equal(
+            "Username already exists.",
+            exception.Message);
+
+        _repoMock.Verify(
+            repo => repo.GetByUserNameAsync(dto.UserName),
+            Times.Once);
+
+        // Ensure the duplicate user is never saved.
+        _repoMock.Verify(
+            repo => repo.AddUserAsync(It.IsAny<User>()),
+            Times.Never);
     }
 
     [Fact]

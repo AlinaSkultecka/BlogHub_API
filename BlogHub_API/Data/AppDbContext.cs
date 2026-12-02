@@ -19,6 +19,11 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // Prevent multiple users from having the same username.
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.UserName)
+            .IsUnique();
+
         modelBuilder.Entity<Category>().HasData(
             new Category { CategoryID = 1, CategoryName = "Fitness" },
             new Category { CategoryID = 2, CategoryName = "Fashion" },

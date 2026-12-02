@@ -34,6 +34,9 @@ public class UserController : ControllerBase
         StatusCodes.Status400BadRequest)]
     [ProducesResponseType(
         typeof(ProblemDetails),
+        StatusCodes.Status409Conflict)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
         StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> AddUser(
         [FromBody] CreateUserDto dto)

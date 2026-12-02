@@ -26,6 +26,9 @@ public class GlobalExceptionHandler : IExceptionHandler
             ForbiddenException =>
                 StatusCodes.Status403Forbidden,
 
+            ConflictException =>
+                StatusCodes.Status409Conflict,
+
             _ =>
                 StatusCodes.Status500InternalServerError
         };
@@ -57,6 +60,9 @@ public class GlobalExceptionHandler : IExceptionHandler
 
                 StatusCodes.Status403Forbidden =>
                     "Forbidden",
+
+                StatusCodes.Status409Conflict =>
+                    "Conflict",
 
                 _ =>
                     "Internal Server Error"
