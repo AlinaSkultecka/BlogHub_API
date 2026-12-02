@@ -2,17 +2,17 @@ using Azure.Storage.Blobs;
 using BlogHub_API.Core.Services;
 using BlogHub_API.Core.Services.Interfaces;
 using BlogHub_API.Data;
+using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
 using BlogHub_API.Data.Repositories;
+using BlogHub_API.Infrastructure.Exceptions;
 using BlogHub_API.Infrastructure.Logging;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Text;
-using Microsoft.AspNetCore.Identity;
-using BlogHub_API.Data.Entities;
-using BlogHub_API.Infrastructure.Exceptions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -156,13 +156,34 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Apply migrations only in explicitly configured development environments.
+if (app.Environment.IsDevelopment() &&
+    app.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+{
+    using var scope = app.Services.CreateScope();
+
+    var dbContext =
+        scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+    await dbContext.Database.MigrateAsync();
+
+    app.Logger.LogInformation(
+        "Database migrations applied successfully.");
+}
+
 // Middleware
 app.UseExceptionHandler();
 
 app.UseSwagger();
 app.UseSwaggerUI();
 
-app.UseHttpsRedirection();
+// Keep HTTPS enabled by default, especially in production.
+if (!app.Environment.IsDevelopment() ||
+    app.Configuration.GetValue<bool>(
+        "Hosting:UseHttpsRedirection", true))
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,0 +1,40 @@
+# Git
+.git
+.github
+.gitignore
+
+# Visual Studio
+.vs
+**/*.user
+**/*.suo
+
+# Build output
+**/bin
+**/obj
+**/publish
+
+# Tests
+BlogHub_API.Tests/
+**/TestResults/
+
+# Local secrets
+.env
+.env.*
+**/secrets.json
+**/appsettings.Local.json
+**/appsettings.*.Local.json
+**/appsettings.Development.json
+
+# Deployment credentials
+**/*.pubxml
+**/*.publishsettings
+**/PublishProfiles/
+
+# Local database and storage
+**/*.mdf
+**/*.ldf
+**/.azurite/
+**/__azurite_db_*
+
+# Documentation
+README.md
