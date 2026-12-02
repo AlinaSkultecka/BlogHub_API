@@ -4,6 +4,7 @@ using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
 using BlogHub_API.Infrastructure.Logging;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -98,32 +99,17 @@ public class CustomWebApplicationFactory
             var userRepoMock = new Mock<IUserRepo>();
 
             userRepoMock
-                .Setup(repo => repo.LoginAsync(
-                    "TestUser",
-                    "TestPassword123"))
-                .ReturnsAsync(1);
-
-            userRepoMock
-                .Setup(repo => repo.LoginAsync(
-                    It.IsAny<string>(),
+                .Setup(repo => repo.GetByUserNameAsync(
                     It.IsAny<string>()))
-                .ReturnsAsync(-1);
+                .ReturnsAsync((User?)null);
 
             userRepoMock
-                .Setup(repo => repo.LoginAsync(
-                    "TestUser",
-                    "TestPassword123"))
-                .ReturnsAsync(1);
+                .Setup(repo => repo.GetByUserNameAsync("TestUser"))
+                .ReturnsAsync(() => CreateTestUser());
 
             userRepoMock
                 .Setup(repo => repo.GetByIdAsync(1))
-                .ReturnsAsync(() => new User
-                {
-                    UserID = 1,
-                    UserName = "TestUser",
-                    Email = "test@example.com",
-                    Password = "TestPassword123"
-                });
+                .ReturnsAsync(() => CreateTestUser());
 
             userRepoMock
                 .Setup(repo => repo.UpdateUserAsync(
@@ -154,5 +140,23 @@ public class CustomWebApplicationFactory
             services.AddSingleton<IBlobLoggingService>(
                 blobLoggerMock.Object);
         });
+    }
+
+    private static User CreateTestUser()
+    {
+        var user = new User
+        {
+            UserID = 1,
+            UserName = "TestUser",
+            Email = "test@example.com"
+        };
+
+        var passwordHasher = new PasswordHasher<User>();
+
+        user.PasswordHash = passwordHasher.HashPassword(
+            user,
+            "TestPassword123");
+
+        return user;
     }
 }

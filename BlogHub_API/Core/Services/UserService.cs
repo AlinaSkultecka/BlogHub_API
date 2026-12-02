@@ -2,6 +2,7 @@
 using BlogHub_API.Data.DTOs.User;
 using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -13,13 +14,16 @@ public class UserService : IUserService
 {
     private readonly IUserRepo _repo;
     private readonly IConfiguration _configuration;
+    private readonly IPasswordHasher<User> _passwordHasher;
 
     public UserService(
         IUserRepo repo,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IPasswordHasher<User> passwordHasher)
     {
         _repo = repo;
         _configuration = configuration;
+        _passwordHasher = passwordHasher;
     }
 
     public async Task<List<UserResponseDto>> GetAllAsync()
@@ -39,9 +43,12 @@ public class UserService : IUserService
         var user = new User
         {
             UserName = dto.UserName,
-            Email = dto.Email,
-            Password = dto.Password
+            Email = dto.Email
         };
+
+        user.PasswordHash = _passwordHasher.HashPassword(
+            user,
+            dto.Password);
 
         await _repo.AddUserAsync(user);
     }
@@ -59,7 +66,9 @@ public class UserService : IUserService
 
         if (!string.IsNullOrWhiteSpace(dto.Password))
         {
-            user.Password = dto.Password;
+            user.PasswordHash = _passwordHasher.HashPassword(
+                user,
+                dto.Password);
         }
 
         await _repo.UpdateUserAsync(user);
@@ -83,16 +92,37 @@ public class UserService : IUserService
 
     public async Task<string?> LoginAsync(LoginRequestDto request)
     {
-        var userId = await _repo.LoginAsync(
-            request.UserName,
-            request.Password);
+        var user = await _repo.GetByUserNameAsync(
+            request.UserName);
 
-        if (userId == -1)
+        if (user == null)
         {
             return null;
         }
 
-        return GenerateJwtToken(request.UserName, userId);
+        var verificationResult =
+            _passwordHasher.VerifyHashedPassword(
+                user,
+                user.PasswordHash,
+                request.Password);
+
+        if (verificationResult == PasswordVerificationResult.Failed)
+        {
+            return null;
+        }
+
+        // Upgrade older hashes when required by the password hasher.
+        if (verificationResult ==
+            PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            user.PasswordHash = _passwordHasher.HashPassword(
+                user,
+                request.Password);
+
+            await _repo.UpdateUserAsync(user);
+        }
+
+        return GenerateJwtToken(user.UserName, user.UserID);
     }
 
     private string GenerateJwtToken(string userName, int userId)

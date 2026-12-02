@@ -21,7 +21,7 @@ namespace Lab2_WebAPI_v4.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("Lab2_WebAPI_v4.Data.Entities.Category", b =>
+            modelBuilder.Entity("BlogHub_API.Data.Entities.Category", b =>
                 {
                     b.Property<int>("CategoryID")
                         .ValueGeneratedOnAdd()
@@ -91,7 +91,7 @@ namespace Lab2_WebAPI_v4.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Lab2_WebAPI_v4.Data.Entities.Comment", b =>
+            modelBuilder.Entity("BlogHub_API.Data.Entities.Comment", b =>
                 {
                     b.Property<int>("CommentID")
                         .ValueGeneratedOnAdd()
@@ -119,7 +119,7 @@ namespace Lab2_WebAPI_v4.Migrations
                     b.ToTable("Comments");
                 });
 
-            modelBuilder.Entity("Lab2_WebAPI_v4.Data.Entities.Post", b =>
+            modelBuilder.Entity("BlogHub_API.Data.Entities.Post", b =>
                 {
                     b.Property<int>("PostID")
                         .ValueGeneratedOnAdd()
@@ -151,7 +151,7 @@ namespace Lab2_WebAPI_v4.Migrations
                     b.ToTable("Posts");
                 });
 
-            modelBuilder.Entity("Lab2_WebAPI_v4.Data.Entities.User", b =>
+            modelBuilder.Entity("BlogHub_API.Data.Entities.User", b =>
                 {
                     b.Property<int>("UserID")
                         .ValueGeneratedOnAdd()
@@ -164,10 +164,10 @@ namespace Lab2_WebAPI_v4.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
-                    b.Property<string>("Password")
+                    b.Property<string>("PasswordHash")
                         .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("nvarchar(60)");
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
 
                     b.Property<string>("UserName")
                         .IsRequired()
@@ -179,15 +179,15 @@ namespace Lab2_WebAPI_v4.Migrations
                     b.ToTable("Users");
                 });
 
-            modelBuilder.Entity("Lab2_WebAPI_v4.Data.Entities.Comment", b =>
+            modelBuilder.Entity("BlogHub_API.Data.Entities.Comment", b =>
                 {
-                    b.HasOne("Lab2_WebAPI_v4.Data.Entities.Post", "Post")
+                    b.HasOne("BlogHub_API.Data.Entities.Post", "Post")
                         .WithMany("Comments")
                         .HasForeignKey("PostID")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Lab2_WebAPI_v4.Data.Entities.User", "User")
+                    b.HasOne("BlogHub_API.Data.Entities.User", "User")
                         .WithMany("Comments")
                         .HasForeignKey("UserID")
                         .OnDelete(DeleteBehavior.NoAction)
@@ -198,15 +198,15 @@ namespace Lab2_WebAPI_v4.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Lab2_WebAPI_v4.Data.Entities.Post", b =>
+            modelBuilder.Entity("BlogHub_API.Data.Entities.Post", b =>
                 {
-                    b.HasOne("Lab2_WebAPI_v4.Data.Entities.Category", "Category")
+                    b.HasOne("BlogHub_API.Data.Entities.Category", "Category")
                         .WithMany("Posts")
                         .HasForeignKey("CategoryID")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Lab2_WebAPI_v4.Data.Entities.User", "User")
+                    b.HasOne("BlogHub_API.Data.Entities.User", "User")
                         .WithMany("Posts")
                         .HasForeignKey("UserID")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -217,17 +217,17 @@ namespace Lab2_WebAPI_v4.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Lab2_WebAPI_v4.Data.Entities.Category", b =>
+            modelBuilder.Entity("BlogHub_API.Data.Entities.Category", b =>
                 {
                     b.Navigation("Posts");
                 });
 
-            modelBuilder.Entity("Lab2_WebAPI_v4.Data.Entities.Post", b =>
+            modelBuilder.Entity("BlogHub_API.Data.Entities.Post", b =>
                 {
                     b.Navigation("Comments");
                 });
 
-            modelBuilder.Entity("Lab2_WebAPI_v4.Data.Entities.User", b =>
+            modelBuilder.Entity("BlogHub_API.Data.Entities.User", b =>
                 {
                     b.Navigation("Comments");
 

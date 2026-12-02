@@ -13,9 +13,9 @@ public class User
     public string UserName { get; set; } = string.Empty;
 
     [Required]
-    [StringLength(60)]
+    [StringLength(256)]
     [JsonIgnore]
-    public string Password { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
 
     [Required]
     [StringLength(100)]

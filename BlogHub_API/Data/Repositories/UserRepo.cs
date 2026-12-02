@@ -13,9 +13,45 @@ public class UserRepo : IUserRepo
         _context = context;
     }
 
+    public async Task<List<User>> GetAllUsersAsync()
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .ToListAsync();
+    }
+
+    public async Task<User?> GetByIdAsync(int id)
+    {
+        return await _context.Users
+            .SingleOrDefaultAsync(u => u.UserID == id);
+    }
+
+    public async Task<User?> GetByUserNameAsync(string userName)
+    {
+        return await _context.Users
+            .SingleOrDefaultAsync(u => u.UserName == userName);
+    }
+
     public async Task AddUserAsync(User user)
     {
         await _context.Users.AddAsync(user);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task UpdateUserAsync(User userUpdated)
+    {
+        var existingUser = await _context.Users
+            .SingleOrDefaultAsync(u =>
+                u.UserID == userUpdated.UserID);
+
+        if (existingUser == null)
+        {
+            return;
+        }
+
+        _context.Entry(existingUser)
+            .CurrentValues.SetValues(userUpdated);
+
         await _context.SaveChangesAsync();
     }
 
@@ -37,45 +73,5 @@ public class UserRepo : IUserRepo
         _context.Users.Remove(user);
 
         await _context.SaveChangesAsync();
-    }
-
-    public async Task<List<User>> GetAllUsersAsync()
-    {
-        return await _context.Users
-            .AsNoTracking()
-            .ToListAsync();
-    }
-
-    public async Task<User?> GetByIdAsync(int id)
-    {
-        return await _context.Users
-            .SingleOrDefaultAsync(u => u.UserID == id);
-    }
-
-    public async Task UpdateUserAsync(User userUpdated)
-    {
-        var existingUser = await _context.Users
-            .SingleOrDefaultAsync(u =>
-                u.UserID == userUpdated.UserID);
-
-        if (existingUser == null)
-        {
-            return;
-        }
-
-        _context.Entry(existingUser)
-            .CurrentValues.SetValues(userUpdated);
-
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task<int> LoginAsync(string userName, string password)
-    {
-        var user = await _context.Users
-            .SingleOrDefaultAsync(u =>
-                u.UserName == userName &&
-                u.Password == password);
-
-        return user?.UserID ?? -1;
     }
 }

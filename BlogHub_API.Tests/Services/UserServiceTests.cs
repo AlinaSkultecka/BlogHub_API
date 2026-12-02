@@ -2,6 +2,7 @@
 using BlogHub_API.Data.DTOs.User;
 using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using System.IdentityModel.Tokens.Jwt;
 using Moq;
@@ -12,11 +13,13 @@ namespace BlogHub_API.Tests.Services;
 public class UserServiceTests
 {
     private readonly Mock<IUserRepo> _repoMock;
+    private readonly IPasswordHasher<User> _passwordHasher;
     private readonly UserService _service;
 
     public UserServiceTests()
     {
         _repoMock = new Mock<IUserRepo>();
+        _passwordHasher = new PasswordHasher<User>();
 
         var settings = new Dictionary<string, string?>
         {
@@ -32,7 +35,8 @@ public class UserServiceTests
 
         _service = new UserService(
             _repoMock.Object,
-            configuration);
+            configuration,
+            _passwordHasher);
     }
 
     [Fact]
@@ -41,12 +45,7 @@ public class UserServiceTests
         // Arrange
         var users = new List<User>
         {
-            new User
-            {
-                UserID = 1,
-                UserName = "TestUser",
-                Email = "test@example.com"
-            }
+            CreateTestUser()
         };
 
         _repoMock
@@ -103,16 +102,112 @@ public class UserServiceTests
     }
 
     [Fact]
+    public async Task AddAsync_Password_IsNotStoredAsPlaintext()
+    {
+        // Arrange
+        var dto = new CreateUserDto
+        {
+            UserName = "TestUser",
+            Email = "test@example.com",
+            Password = "TestPassword123"
+        };
+
+        User? savedUser = null;
+
+        _repoMock
+            .Setup(repo => repo.AddUserAsync(It.IsAny<User>()))
+            .Callback<User>(user => savedUser = user)
+            .Returns(Task.CompletedTask);
+
+        // Act
+        await _service.AddAsync(dto);
+
+        // Assert
+        Assert.NotNull(savedUser);
+        Assert.False(
+            string.IsNullOrWhiteSpace(savedUser.PasswordHash));
+
+        Assert.NotEqual(
+            dto.Password,
+            savedUser.PasswordHash);
+    }
+
+    [Fact]
+    public async Task AddAsync_GeneratedHash_VerifiesCorrectPassword()
+    {
+        // Arrange
+        var dto = new CreateUserDto
+        {
+            UserName = "TestUser",
+            Email = "test@example.com",
+            Password = "TestPassword123"
+        };
+
+        User? savedUser = null;
+
+        _repoMock
+            .Setup(repo => repo.AddUserAsync(It.IsAny<User>()))
+            .Callback<User>(user => savedUser = user)
+            .Returns(Task.CompletedTask);
+
+        // Act
+        await _service.AddAsync(dto);
+
+        // Assert
+        Assert.NotNull(savedUser);
+
+        var result = _passwordHasher.VerifyHashedPassword(
+            savedUser,
+            savedUser.PasswordHash,
+            dto.Password);
+
+        Assert.Equal(
+            PasswordVerificationResult.Success,
+            result);
+    }
+
+    [Fact]
+    public async Task AddAsync_SamePasswords_GenerateDifferentHashes()
+    {
+        // Arrange
+        var firstDto = new CreateUserDto
+        {
+            UserName = "FirstUser",
+            Email = "first@example.com",
+            Password = "SamePassword123"
+        };
+
+        var secondDto = new CreateUserDto
+        {
+            UserName = "SecondUser",
+            Email = "second@example.com",
+            Password = "SamePassword123"
+        };
+
+        var savedUsers = new List<User>();
+
+        _repoMock
+            .Setup(repo => repo.AddUserAsync(It.IsAny<User>()))
+            .Callback<User>(user => savedUsers.Add(user))
+            .Returns(Task.CompletedTask);
+
+        // Act
+        await _service.AddAsync(firstDto);
+        await _service.AddAsync(secondDto);
+
+        // Assert
+        Assert.Equal(2, savedUsers.Count);
+
+        Assert.NotEqual(
+            savedUsers[0].PasswordHash,
+            savedUsers[1].PasswordHash);
+    }
+
+    [Fact]
     public async Task UpdateAsync_ExistingUser_UpdatesEmail()
     {
         // Arrange
-        var user = new User
-        {
-            UserID = 1,
-            UserName = "TestUser",
-            Email = "old@example.com",
-            Password = "ExistingPassword123"
-        };
+        var user = CreateTestUser();
 
         var dto = new UpdateUserDto
         {
@@ -139,16 +234,11 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task UpdateAsync_NoNewPassword_PreservesPassword()
+    public async Task UpdateAsync_NoNewPassword_PreservesHash()
     {
         // Arrange
-        var user = new User
-        {
-            UserID = 1,
-            UserName = "TestUser",
-            Email = "old@example.com",
-            Password = "ExistingPassword123"
-        };
+        var user = CreateTestUser();
+        var originalHash = user.PasswordHash;
 
         var dto = new UpdateUserDto
         {
@@ -166,11 +256,62 @@ public class UserServiceTests
 
         // Assert
         Assert.True(result);
+        Assert.Equal(originalHash, user.PasswordHash);
 
         _repoMock.Verify(
-            repo => repo.UpdateUserAsync(
-                It.Is<User>(u =>
-                    u.Password == "ExistingPassword123")),
+            repo => repo.UpdateUserAsync(user),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_NewPassword_GeneratesNewHash()
+    {
+        // Arrange
+        var user = CreateTestUser();
+        var originalHash = user.PasswordHash;
+
+        var dto = new UpdateUserDto
+        {
+            UserID = 1,
+            Email = "new@example.com",
+            Password = "NewPassword123"
+        };
+
+        _repoMock
+            .Setup(repo => repo.GetByIdAsync(1))
+            .ReturnsAsync(user);
+
+        // Act
+        var result = await _service.UpdateAsync(dto);
+
+        // Assert
+        Assert.True(result);
+
+        Assert.NotEqual(originalHash, user.PasswordHash);
+        Assert.NotEqual(dto.Password, user.PasswordHash);
+
+        var newPasswordResult =
+            _passwordHasher.VerifyHashedPassword(
+                user,
+                user.PasswordHash,
+                dto.Password);
+
+        var oldPasswordResult =
+            _passwordHasher.VerifyHashedPassword(
+                user,
+                user.PasswordHash,
+                "TestPassword123");
+
+        Assert.Equal(
+            PasswordVerificationResult.Success,
+            newPasswordResult);
+
+        Assert.Equal(
+            PasswordVerificationResult.Failed,
+            oldPasswordResult);
+
+        _repoMock.Verify(
+            repo => repo.UpdateUserAsync(user),
             Times.Once);
     }
 
@@ -203,11 +344,7 @@ public class UserServiceTests
     public async Task DeleteAsync_ExistingUser_ReturnsTrue()
     {
         // Arrange
-        var user = new User
-        {
-            UserID = 1,
-            UserName = "TestUser"
-        };
+        var user = CreateTestUser();
 
         _repoMock
             .Setup(repo => repo.GetByIdAsync(1))
@@ -247,6 +384,8 @@ public class UserServiceTests
     public async Task LoginAsync_ValidCredentials_ReturnsJwt()
     {
         // Arrange
+        var user = CreateTestUser();
+
         var request = new LoginRequestDto
         {
             UserName = "TestUser",
@@ -254,10 +393,8 @@ public class UserServiceTests
         };
 
         _repoMock
-            .Setup(repo => repo.LoginAsync(
-                request.UserName,
-                request.Password))
-            .ReturnsAsync(1);
+            .Setup(repo => repo.GetByUserNameAsync("TestUser"))
+            .ReturnsAsync(user);
 
         // Act
         var token = await _service.LoginAsync(request);
@@ -280,9 +417,11 @@ public class UserServiceTests
     }
 
     [Fact]
-    public async Task LoginAsync_InvalidCredentials_ReturnsNull()
+    public async Task LoginAsync_WrongPassword_ReturnsNull()
     {
         // Arrange
+        var user = CreateTestUser();
+
         var request = new LoginRequestDto
         {
             UserName = "TestUser",
@@ -290,15 +429,54 @@ public class UserServiceTests
         };
 
         _repoMock
-            .Setup(repo => repo.LoginAsync(
-                request.UserName,
-                request.Password))
-            .ReturnsAsync(-1);
+            .Setup(repo => repo.GetByUserNameAsync("TestUser"))
+            .ReturnsAsync(user);
 
         // Act
         var token = await _service.LoginAsync(request);
 
         // Assert
         Assert.Null(token);
+
+        _repoMock.Verify(
+            repo => repo.UpdateUserAsync(It.IsAny<User>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task LoginAsync_UnknownUser_ReturnsNull()
+    {
+        // Arrange
+        var request = new LoginRequestDto
+        {
+            UserName = "UnknownUser",
+            Password = "TestPassword123"
+        };
+
+        _repoMock
+            .Setup(repo => repo.GetByUserNameAsync("UnknownUser"))
+            .ReturnsAsync((User?)null);
+
+        // Act
+        var token = await _service.LoginAsync(request);
+
+        // Assert
+        Assert.Null(token);
+    }
+
+    private User CreateTestUser()
+    {
+        var user = new User
+        {
+            UserID = 1,
+            UserName = "TestUser",
+            Email = "test@example.com"
+        };
+
+        user.PasswordHash = _passwordHasher.HashPassword(
+            user,
+            "TestPassword123");
+
+        return user;
     }
 }
