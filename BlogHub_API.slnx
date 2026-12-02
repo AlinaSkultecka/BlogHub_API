@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="BlogHub_API.Tests/BlogHub_API.Tests.csproj" />
+  <Project Path="BlogHub_API/BlogHub_API.csproj" />
+</Solution>

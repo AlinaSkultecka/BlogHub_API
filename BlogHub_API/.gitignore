@@ -1,0 +1,37 @@
+﻿# Build folders
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Logs
+*.log
+
+# Environment files
+.env
+
+# Local configuration and secrets
+appsettings.Development.json
+secrets.json
+
+# Local Azure service configuration
+serviceDependencies.local.json
+serviceDependencies.local.json.user
+
+# Generated build tooling
+BuildHost-net472/
+BuildHost-netcore/
+
+# Copilot modernization files
+.appmod/
+.appcat/
+
+# VS Code
+.vscode/
+
+# Frontend dependencies and build output
+node_modules/
+dist/

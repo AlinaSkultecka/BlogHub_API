@@ -1,0 +1,159 @@
+using Azure.Storage.Blobs;
+using BlogHub_API.Core.Mapping;
+using BlogHub_API.Core.Services;
+using BlogHub_API.Core.Services.Interfaces;
+using BlogHub_API.Data;
+using BlogHub_API.Data.Interfaces;
+using BlogHub_API.Data.Repositories;
+using BlogHub_API.Infrastructure.Logging;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using System.Text;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// -------------------- CONTROLLERS --------------------
+
+builder.Services.AddControllers();
+
+// -------------------- DATABASE --------------------
+
+// Local: User Secrets.
+// Azure: App Service configuration and Key Vault references.
+var connString = builder.Configuration
+    .GetConnectionString("DefaultConnection");
+
+if (string.IsNullOrWhiteSpace(connString))
+{
+    throw new InvalidOperationException(
+        "DefaultConnection is missing from configuration.");
+}
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(connString)
+);
+
+// -------------------- REPOSITORIES --------------------
+
+builder.Services.AddScoped<IUserRepo, UserRepo>();
+builder.Services.AddScoped<IPostRepo, PostRepo>();
+builder.Services.AddScoped<ICommentRepo, CommentRepo>();
+builder.Services.AddScoped<ICategoryRepo, CategoryRepo>();
+
+// -------------------- SERVICES --------------------
+
+builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddScoped<IPostService, PostService>();
+builder.Services.AddScoped<ICommentService, CommentService>();
+builder.Services.AddScoped<IUserService, UserService>();
+
+// -------------------- AUTOMAPPER --------------------
+
+builder.Services.AddAutoMapper(
+    cfg => { },
+    typeof(MappingProfile).Assembly
+);
+
+// -------------------- AZURE BLOB STORAGE --------------------
+
+builder.Services.AddSingleton(x =>
+{
+    var configuration = x.GetRequiredService<IConfiguration>();
+
+    var blobConnectionString = configuration
+        .GetConnectionString("AzureBlobStorage");
+
+    if (string.IsNullOrWhiteSpace(blobConnectionString))
+    {
+        throw new InvalidOperationException(
+            "AzureBlobStorage connection string is missing.");
+    }
+
+    return new BlobServiceClient(blobConnectionString);
+});
+
+builder.Services.AddScoped<BlobLoggingService>();
+
+// -------------------- JWT AUTHENTICATION --------------------
+
+var jwtSettings = builder.Configuration.GetSection("Jwt");
+
+var secret = jwtSettings["Key"];
+var issuer = jwtSettings["Issuer"];
+var audience = jwtSettings["Audience"];
+
+if (string.IsNullOrWhiteSpace(secret))
+{
+    throw new InvalidOperationException(
+        "JWT secret key is missing.");
+}
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = false,
+                ValidateAudience = false,
+                ValidateLifetime = true,
+                ValidateIssuerSigningKey = true,
+                ValidIssuer = issuer,
+                ValidAudience = audience,
+                IssuerSigningKey = new SymmetricSecurityKey(
+                    Encoding.UTF8.GetBytes(secret)),
+                ClockSkew = TimeSpan.Zero
+            };
+    });
+
+builder.Services.AddAuthorization();
+
+// -------------------- SWAGGER --------------------
+
+builder.Services.AddEndpointsApiExplorer();
+
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "BlogHub API",
+        Version = "v1",
+        Description = "RESTful API for a blogging community."
+    });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Description = "Enter your JWT token without the Bearer prefix.",
+        Name = "Authorization",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT"
+    });
+
+    options.AddSecurityRequirement(document =>
+        new OpenApiSecurityRequirement
+        {
+            [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+        });
+});
+
+var app = builder.Build();
+
+// -------------------- MIDDLEWARE --------------------
+
+app.UseSwagger();
+app.UseSwaggerUI();
+
+app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapGet("/ping", () => "API is running");
+
+app.Run();
