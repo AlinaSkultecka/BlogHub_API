@@ -2,6 +2,7 @@
 using BlogHub_API.Data.DTOs.Post;
 using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
+using BlogHub_API.Infrastructure.Exceptions;
 
 namespace BlogHub_API.Core.Services;
 
@@ -84,7 +85,7 @@ public class PostService : IPostService
     {
         if (!await _categoryRepo.CategoryExistsAsync(categoryId))
         {
-            throw new ArgumentException("Category does not exist.");
+            throw new BadRequestException("Category does not exist.");
         }
     }
 

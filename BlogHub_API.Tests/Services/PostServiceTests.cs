@@ -4,6 +4,7 @@ using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
 using Moq;
 using Xunit;
+using BlogHub_API.Infrastructure.Exceptions;
 
 namespace BlogHub_API.Tests.Services;
 
@@ -128,7 +129,7 @@ public class PostServiceTests
             .ReturnsAsync(false);
 
         // Act and Assert
-        await Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<BadRequestException>(
             () => _service.AddAsync(dto, 2));
 
         _repoMock.Verify(
@@ -190,7 +191,7 @@ public class PostServiceTests
             .ReturnsAsync(false);
 
         // Act and Assert
-        await Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<BadRequestException>(
             () => _service.UpdateAsync(dto, 2));
 
         _repoMock.Verify(

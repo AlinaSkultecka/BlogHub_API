@@ -32,9 +32,16 @@ public class CommentController : ControllerBase
 
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> AddComment(
         [FromBody] CreateCommentDto dto)
     {
@@ -45,20 +52,9 @@ public class CommentController : ControllerBase
             return Unauthorized();
         }
 
-        try
-        {
-            await _service.AddAsync(dto, userId.Value);
+        await _service.AddAsync(dto, userId.Value);
 
-            return StatusCode(StatusCodes.Status201Created);
-        }
-        catch (InvalidOperationException)
-        {
-            return Forbid();
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
+        return StatusCode(StatusCodes.Status201Created);
     }
 
     [HttpDelete("{commentId}")]

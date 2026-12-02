@@ -43,19 +43,17 @@ public class CategoryController : ControllerBase
     [HttpPost]
     [SwaggerOperation(Summary = "Create a category")]
     [ProducesResponseType(StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Add(
         [FromBody] CreateCategoryDto dto)
     {
-        try
-        {
-            await _service.AddCategoryAsync(dto);
+        await _service.AddCategoryAsync(dto);
 
-            return StatusCode(StatusCodes.Status201Created);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
+        return StatusCode(StatusCodes.Status201Created);
     }
 }

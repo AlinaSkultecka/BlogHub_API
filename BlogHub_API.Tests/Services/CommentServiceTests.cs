@@ -2,6 +2,7 @@
 using BlogHub_API.Data.DTOs.Comment;
 using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
+using BlogHub_API.Infrastructure.Exceptions;
 using Moq;
 using Xunit;
 
@@ -117,7 +118,7 @@ public class CommentServiceTests
             .ReturnsAsync((Post?)null);
 
         // Act and Assert
-        await Assert.ThrowsAsync<ArgumentException>(
+        await Assert.ThrowsAsync<BadRequestException>(
             () => _service.AddAsync(dto, 2));
 
         _repoMock.Verify(
@@ -146,7 +147,7 @@ public class CommentServiceTests
             .ReturnsAsync(post);
 
         // Act and Assert
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<ForbiddenException>(
             () => _service.AddAsync(dto, 2));
 
         _repoMock.Verify(

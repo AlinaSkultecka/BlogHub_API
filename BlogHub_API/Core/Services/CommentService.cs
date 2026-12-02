@@ -2,6 +2,7 @@
 using BlogHub_API.Data.DTOs.Comment;
 using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
+using BlogHub_API.Infrastructure.Exceptions;
 
 namespace BlogHub_API.Core.Services;
 
@@ -35,12 +36,12 @@ public class CommentService : ICommentService
 
         if (targetPost == null)
         {
-            throw new ArgumentException("Post not found.");
+            throw new BadRequestException("Post not found.");
         }
 
         if (targetPost.UserID == userId)
         {
-            throw new InvalidOperationException(
+            throw new ForbiddenException(
                 "You cannot comment on your own post.");
         }
 

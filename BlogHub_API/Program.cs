@@ -12,11 +12,16 @@ using Microsoft.OpenApi;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using BlogHub_API.Data.Entities;
+using BlogHub_API.Infrastructure.Exceptions;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Controllers
 builder.Services.AddControllers();
+
+// Exception handling
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
 
 // Database
 builder.Services.AddDbContext<AppDbContext>((services, options) =>
@@ -152,6 +157,8 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 // Middleware
+app.UseExceptionHandler();
+
 app.UseSwagger();
 app.UseSwaggerUI();
 

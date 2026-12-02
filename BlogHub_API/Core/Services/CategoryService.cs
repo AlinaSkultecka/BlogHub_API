@@ -2,6 +2,7 @@
 using BlogHub_API.Data.DTOs.Category;
 using BlogHub_API.Data.Entities;
 using BlogHub_API.Data.Interfaces;
+using BlogHub_API.Infrastructure.Exceptions;
 
 namespace BlogHub_API.Core.Services;
 
@@ -36,7 +37,7 @@ public class CategoryService : ICategoryService
 
         if (string.IsNullOrWhiteSpace(dto.CategoryName))
         {
-            throw new ArgumentException("Category name is required.");
+            throw new BadRequestException("Category name is required.");
         }
 
         var category = new Category

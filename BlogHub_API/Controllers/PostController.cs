@@ -2,6 +2,7 @@
 using BlogHub_API.Data.DTOs.Post;
 using BlogHub_API.Extensions;
 using BlogHub_API.Infrastructure.Logging;
+using BlogHub_API.Infrastructure.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -39,9 +40,9 @@ public class PostController : ControllerBase
 
     [HttpPost]
     [ProducesResponseType(typeof(PostDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> AddPost(
         [FromBody] CreatePostDto dto)
     {
@@ -52,40 +53,26 @@ public class PostController : ControllerBase
             return Unauthorized();
         }
 
-        try
-        {
-            var createdPost = await _service.AddAsync(
-                dto,
-                userId.Value);
+        var createdPost = await _service.AddAsync(
+            dto,
+            userId.Value);
 
-            _logger.LogInformation(
-                "User {UserId} created post {PostId}.",
-                userId.Value,
-                createdPost.PostID);
+        _logger.LogInformation(
+            "User {UserId} created post {PostId}.",
+            userId.Value,
+            createdPost.PostID);
 
-            return StatusCode(
-                StatusCodes.Status201Created,
-                createdPost);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to create post.");
-
-            return Problem(
-                statusCode: StatusCodes.Status500InternalServerError,
-                title: "An unexpected error occurred.");
-        }
+        return StatusCode(
+            StatusCodes.Status201Created,
+            createdPost);
     }
 
     [HttpPut]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> UpdatePost(
         [FromBody] UpdatePostDto dto)
     {
@@ -96,31 +83,24 @@ public class PostController : ControllerBase
             return Unauthorized();
         }
 
-        try
+        var updated = await _service.UpdateAsync(
+            dto,
+            userId.Value);
+
+        if (!updated)
         {
-            var updated = await _service.UpdateAsync(
-                dto,
-                userId.Value);
-
-            if (!updated)
-            {
-                return Forbid();
-            }
-
-            await _blobLogger.LogAsync(
-                $"User {userId.Value} updated post {dto.PostID}.");
-
-            _logger.LogInformation(
-                "User {UserId} updated post {PostId}.",
-                userId.Value,
-                dto.PostID);
-
-            return Ok();
+            return Forbid();
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(ex.Message);
-        }
+
+        await _blobLogger.LogAsync(
+            $"User {userId.Value} updated post {dto.PostID}.");
+
+        _logger.LogInformation(
+            "User {UserId} updated post {PostId}.",
+            userId.Value,
+            dto.PostID);
+
+        return Ok();
     }
 
     [HttpDelete("{postId}")]
@@ -157,12 +137,15 @@ public class PostController : ControllerBase
     }
 
     [HttpGet("search/title")]
+    [ProducesResponseType(typeof(List<PostDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SearchByTitle(
         [FromQuery] string title)
     {
         if (string.IsNullOrWhiteSpace(title))
         {
-            return BadRequest("Title search term is required.");
+            throw new BadRequestException(
+                "Title search term is required.");
         }
 
         var posts = await _service.SearchByTitleAsync(title);
@@ -171,12 +154,15 @@ public class PostController : ControllerBase
     }
 
     [HttpGet("search/category")]
+    [ProducesResponseType(typeof(List<PostDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SearchByCategory(
         [FromQuery] int categoryId)
     {
         if (categoryId <= 0)
         {
-            return BadRequest("Valid categoryId is required.");
+            throw new BadRequestException(
+                "Valid categoryId is required.");
         }
 
         var posts = await _service.SearchByCategoryAsync(categoryId);
