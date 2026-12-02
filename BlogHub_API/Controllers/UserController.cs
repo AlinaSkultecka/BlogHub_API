@@ -12,12 +12,12 @@ namespace BlogHub_API.Controllers;
 public class UserController : ControllerBase
 {
     private readonly IUserService _service;
-    private readonly BlobLoggingService _blobLogger;
+    private readonly IBlobLoggingService _blobLogger;
     private readonly ILogger<UserController> _logger;
 
     public UserController(
         IUserService service,
-        BlobLoggingService blobLogger,
+        IBlobLoggingService blobLogger,
         ILogger<UserController> logger)
     {
         _service = service;

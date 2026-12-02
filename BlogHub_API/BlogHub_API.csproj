@@ -10,7 +10,6 @@
 	<ItemGroup>
 
 		<!-- Object mapping -->
-		<PackageReference Include="AutoMapper" Version="17.0.0" />
 
 		<!-- Azure services -->
 		<PackageReference Include="Azure.Identity" Version="1.21.0" />

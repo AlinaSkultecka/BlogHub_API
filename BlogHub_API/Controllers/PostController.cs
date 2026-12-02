@@ -13,12 +13,12 @@ namespace BlogHub_API.Controllers;
 public class PostController : ControllerBase
 {
     private readonly IPostService _service;
-    private readonly BlobLoggingService _blobLogger;
+    private readonly IBlobLoggingService _blobLogger;
     private readonly ILogger<PostController> _logger;
 
     public PostController(
         IPostService service,
-        BlobLoggingService blobLogger,
+        IBlobLoggingService blobLogger,
         ILogger<PostController> logger)
     {
         _service = service;

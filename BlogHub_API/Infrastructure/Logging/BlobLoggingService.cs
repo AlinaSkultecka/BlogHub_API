@@ -1,27 +1,39 @@
 ﻿using Azure.Storage.Blobs;
 using System.Text;
 
-namespace BlogHub_API.Infrastructure.Logging
+namespace BlogHub_API.Infrastructure.Logging;
+
+public class BlobLoggingService : IBlobLoggingService
 {
-    public class BlobLoggingService
+    private readonly BlobServiceClient _blobServiceClient;
+    private readonly IConfiguration _configuration;
+    private readonly ILogger<BlobLoggingService> _logger;
+
+    public BlobLoggingService(
+        BlobServiceClient blobServiceClient,
+        IConfiguration configuration,
+        ILogger<BlobLoggingService> logger)
     {
-        private readonly BlobServiceClient _blobServiceClient;
-        private readonly IConfiguration _config;
+        _blobServiceClient = blobServiceClient;
+        _configuration = configuration;
+        _logger = logger;
+    }
 
-        public BlobLoggingService(BlobServiceClient blobServiceClient, IConfiguration config)
+    public async Task LogAsync(string message)
+    {
+        try
         {
-            _blobServiceClient = blobServiceClient;
-            _config = config;
-        }
+            var containerName =
+                _configuration["Storage:ContainerName"] ?? "logs";
 
-        public async Task LogAsync(string message)
-        {
-            var containerName = _config["Storage:ContainerName"] ?? "logs";
+            var containerClient = _blobServiceClient
+                .GetBlobContainerClient(containerName);
 
-            var containerClient = _blobServiceClient.GetBlobContainerClient(containerName);
             await containerClient.CreateIfNotExistsAsync();
 
-            string fileName = $"log-{DateTime.UtcNow:yyyy-MM-dd-HH-mm-ss-fff}.txt";
+            var fileName =
+                $"log-{DateTime.UtcNow:yyyy-MM-dd-HH-mm-ss-fff}-{Guid.NewGuid():N}.txt";
+
             var blobClient = containerClient.GetBlobClient(fileName);
 
             var content = $"{DateTime.UtcNow:O}: {message}";
@@ -30,6 +42,11 @@ namespace BlogHub_API.Infrastructure.Logging
             using var stream = new MemoryStream(bytes);
 
             await blobClient.UploadAsync(stream, overwrite: false);
+        }
+        catch (Exception ex)
+        {
+            // Logging failures must not invalidate successful API operations.
+            _logger.LogError(ex, "Failed to write log to Azure Blob Storage.");
         }
     }
 }

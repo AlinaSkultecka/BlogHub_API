@@ -1,5 +1,4 @@
 using Azure.Storage.Blobs;
-using BlogHub_API.Core.Mapping;
 using BlogHub_API.Core.Services;
 using BlogHub_API.Core.Services.Interfaces;
 using BlogHub_API.Data;
@@ -14,105 +13,109 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// -------------------- CONTROLLERS --------------------
-
+// Controllers
 builder.Services.AddControllers();
 
-// -------------------- DATABASE --------------------
-
-// Local: User Secrets.
-// Azure: App Service configuration and Key Vault references.
-var connString = builder.Configuration
-    .GetConnectionString("DefaultConnection");
-
-if (string.IsNullOrWhiteSpace(connString))
+// Database
+builder.Services.AddDbContext<AppDbContext>((services, options) =>
 {
-    throw new InvalidOperationException(
-        "DefaultConnection is missing from configuration.");
-}
+    var configuration =
+        services.GetRequiredService<IConfiguration>();
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(connString)
-);
+    var connectionString =
+        configuration.GetConnectionString("DefaultConnection");
 
-// -------------------- REPOSITORIES --------------------
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        throw new InvalidOperationException(
+            "DefaultConnection is missing from configuration.");
+    }
 
+    options.UseSqlServer(connectionString);
+});
+
+// Repositories
 builder.Services.AddScoped<IUserRepo, UserRepo>();
 builder.Services.AddScoped<IPostRepo, PostRepo>();
 builder.Services.AddScoped<ICommentRepo, CommentRepo>();
 builder.Services.AddScoped<ICategoryRepo, CategoryRepo>();
 
-// -------------------- SERVICES --------------------
-
+// Services
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IPostService, PostService>();
 builder.Services.AddScoped<ICommentService, CommentService>();
 builder.Services.AddScoped<IUserService, UserService>();
 
-// -------------------- AUTOMAPPER --------------------
-
-builder.Services.AddAutoMapper(
-    cfg => { },
-    typeof(MappingProfile).Assembly
-);
-
-// -------------------- AZURE BLOB STORAGE --------------------
-
-builder.Services.AddSingleton(x =>
+// Azure Blob Storage
+builder.Services.AddSingleton(services =>
 {
-    var configuration = x.GetRequiredService<IConfiguration>();
+    var configuration =
+        services.GetRequiredService<IConfiguration>();
 
-    var blobConnectionString = configuration
-        .GetConnectionString("AzureBlobStorage");
+    var connectionString =
+        configuration.GetConnectionString("AzureBlobStorage");
 
-    if (string.IsNullOrWhiteSpace(blobConnectionString))
+    if (string.IsNullOrWhiteSpace(connectionString))
     {
         throw new InvalidOperationException(
             "AzureBlobStorage connection string is missing.");
     }
 
-    return new BlobServiceClient(blobConnectionString);
+    return new BlobServiceClient(connectionString);
 });
 
-builder.Services.AddScoped<BlobLoggingService>();
+builder.Services.AddScoped<IBlobLoggingService, BlobLoggingService>();
 
-// -------------------- JWT AUTHENTICATION --------------------
-
-var jwtSettings = builder.Configuration.GetSection("Jwt");
-
-var secret = jwtSettings["Key"];
-var issuer = jwtSettings["Issuer"];
-var audience = jwtSettings["Audience"];
-
-if (string.IsNullOrWhiteSpace(secret))
-{
-    throw new InvalidOperationException(
-        "JWT secret key is missing.");
-}
-
+// JWT authentication
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+    .AddJwtBearer();
+
+builder.Services
+    .AddOptions<JwtBearerOptions>(
+        JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IConfiguration>((options, configuration) =>
     {
+        var jwtSettings = configuration.GetSection("Jwt");
+
+        var secret = jwtSettings["Key"];
+        var issuer = jwtSettings["Issuer"];
+        var audience = jwtSettings["Audience"];
+
+        if (string.IsNullOrWhiteSpace(secret))
+        {
+            throw new InvalidOperationException(
+                "JWT secret key is missing.");
+        }
+
+        if (string.IsNullOrWhiteSpace(issuer) ||
+            string.IsNullOrWhiteSpace(audience))
+        {
+            throw new InvalidOperationException(
+                "JWT issuer or audience is missing.");
+        }
+
         options.TokenValidationParameters =
             new TokenValidationParameters
             {
-                ValidateIssuer = false,
-                ValidateAudience = false,
+                ValidateIssuer = true,
+                ValidateAudience = true,
                 ValidateLifetime = true,
                 ValidateIssuerSigningKey = true,
+
                 ValidIssuer = issuer,
                 ValidAudience = audience,
+
                 IssuerSigningKey = new SymmetricSecurityKey(
                     Encoding.UTF8.GetBytes(secret)),
+
                 ClockSkew = TimeSpan.Zero
             };
     });
 
 builder.Services.AddAuthorization();
 
-// -------------------- SWAGGER --------------------
-
+// Swagger
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(options =>
@@ -143,8 +146,7 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
-// -------------------- MIDDLEWARE --------------------
-
+// Middleware
 app.UseSwagger();
 app.UseSwaggerUI();
 
@@ -157,3 +159,6 @@ app.MapControllers();
 app.MapGet("/ping", () => "API is running");
 
 app.Run();
+
+// Exposes the application entry point for integration testing.
+public partial class Program { }
