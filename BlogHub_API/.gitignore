@@ -50,3 +50,8 @@ secrets.json
 __azurite_db_*
 __blobstorage__/
 __queuestorage__/
+
+# Docker environment secrets
+.env
+.env.*
+!.env.example
