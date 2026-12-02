@@ -35,3 +35,18 @@ BuildHost-netcore/
 # Frontend dependencies and build output
 node_modules/
 dist/
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+
+appsettings.Local.json
+appsettings.*.Local.json
+secrets.json
+
+# Local Azure Storage emulator files
+.azurite/
+__azurite_db_*
+__blobstorage__/
+__queuestorage__/
